@@ -2,157 +2,102 @@
 
 > CampusCarbon Twin：面向高校园区的碳数字孪生与用能调度沙盘
 
-## 1. 项目定位
+## 1. 项目简介
 
-本项目面向高校园区建筑能耗管理与低碳运行需求，构建一个轻量化、可迁移、可展示的校园碳数字孪生平台。平台融合楼栋用电、建筑类型、占用率、校历与电力碳排因子，实现：
+本项目面向高校园区建筑能耗管理与低碳运行需求，构建一个轻量化、可迁移、可展示的校园碳数字孪生平台。平台融合楼栋用电、建筑类型、占用率、校历与电力碳排因子，实现校园楼栋级用电与碳排可视化、未来 24 小时预测、异常识别、策略沙盘和低碳调度报告。
 
-- 校园楼栋级用电与碳排可视化；
-- 未来 24 小时用电与碳排预测；
-- 低占用高能耗、夜间待机、非饭点高负荷等异常识别；
-- 空调提前关闭、分区照明、食堂待机优化、宿舍错峰、充电桩错峰等低碳策略模拟；
-- 自动生成校园低碳调度建议报告。
+项目重点不是做“大而全”的通用 EMS，也不是做纯填报式碳核算平台，而是突出：
 
-项目不做“大而全”的通用 EMS，也不做纯填报式碳核算平台，而是突出“人流感知 + 预测 + 异常识别 + 策略沙盘”的校园场景创新。
+> 人流感知 + 用电预测 + 异常识别 + 策略沙盘 + 低碳报告
 
-## 2. 一句话介绍
-
-基于公开高校建筑能耗与占用率数据，构建人流感知的校园碳数字孪生模型，实现楼栋用能预测、碳排核算、异常空转识别和低碳调度策略仿真。
-
-## 3. 目标成果
-
-10 天内完成一个可展示 MVP，包括：
-
-| 成果 | 说明 |
-|---|---|
-| 可运行前端 | Vue 3 + Element Plus + ECharts |
-| 可运行后端 | FastAPI + SQLite |
-| 模拟数据 / 公开数据 | 先用 mock 数据跑通，再替换 I-BLEND |
-| 6 个核心页面 | 总览、楼栋、详情、预测、异常、策略沙盘 |
-| 申报书初稿 | 按比赛模板填写 |
-| 5 分钟介绍视频脚本 | 用于最终录屏和讲解 |
-
-## 4. 技术栈
+## 2. 技术栈
 
 | 模块 | 技术 |
 |---|---|
 | 前端 | Vue 3 + Vite + Element Plus + ECharts |
 | 后端 | FastAPI |
-| 数据库 | SQLite |
+| 数据库 / 数据文件 | SQLite 预留，当前 MVP 使用 CSV |
 | 数据处理 | Python + pandas |
-| 预测模型 | scikit-learn，后续可选 LightGBM |
 | 可视化 | ECharts |
-| 部署 | 本地演示优先，后期可 Docker 化 |
 
-## 5. 项目目录
+## 3. 功能页面
 
-```text
-CampusCarbon-Twin/
-├── backend/
-│   ├── main.py
-│   ├── requirements.txt
-│   ├── database.py
-│   ├── services/
-│   │   ├── carbon_service.py
-│   │   ├── prediction_service.py
-│   │   ├── anomaly_service.py
-│   │   └── scenario_service.py
-│   └── data/
-├── frontend/
-│   ├── src/
-│   ├── package.json
-│   └── vite.config.js
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── mock/
-├── docs/
-│   ├── 01_project_overview.md
-│   ├── 02_data_schema.md
-│   ├── 03_api_design.md
-│   ├── 04_proposal_draft.md
-│   ├── 05_video_script.md
-│   └── 06_day1_checklist.md
-└── README.md
+| 页面 | 路由 | 说明 |
+|---|---|---|
+| 校园碳总览 | `/dashboard` | 今日用电、碳排、峰值、异常和楼栋排行 |
+| 楼栋列表 | `/buildings` | 5 类典型校园建筑状态 |
+| 楼栋详情 | `/building/B001` | 用电、占用率、碳排曲线 |
+| 用电预测 | `/prediction` | 未来 24 小时预测 |
+| 异常识别 | `/anomalies` | 低占用高用电、夜间待机等异常 |
+| 策略沙盘 | `/scenario` | 策略前后节电、减碳、削峰对比 |
+| 低碳报告 | `/report` | 周度低碳调度报告与管理建议 |
+
+## 4. 快速运行
+
+### 4.1 克隆项目
+
+```powershell
+git clone https://github.com/yangtoryt/CampusCarbon-Twin.git
+cd CampusCarbon-Twin
 ```
 
-## 6. 6 个冻结页面
+### 4.2 启动后端
 
-| 页面 | 路由建议 | 核心功能 |
-|---|---|---|
-| 校园碳总览 | `/dashboard` | 今日用电、今日碳排、楼栋排行、异常数、预计减碳潜力 |
-| 楼栋列表 | `/buildings` | 展示教学楼、图书馆、食堂、宿舍、设施楼等状态 |
-| 楼栋详情 | `/building/:id` | 用电曲线、占用率曲线、碳排曲线、楼栋基础信息 |
-| 用电预测 | `/prediction` | 未来 24 小时用电预测、峰值预测、预测碳排 |
-| 异常识别 | `/anomalies` | 低占用高能耗、夜间待机、峰值异常等 |
-| 策略沙盘 | `/scenario` | 策略前后用电、碳排、峰值、舒适度影响对比 |
+```powershell
+cd backend
+python -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python generate_mock_data.py
+python -m uvicorn main:app --reload
+```
 
-## 7. 不做范围
+接口文档：
 
-10 天内不做以下内容：
+```text
+http://127.0.0.1:8000/docs
+```
 
-- 登录注册与权限系统；
-- 真实 MQTT / 物联网设备接入；
-- 三维校园地图；
-- 碳交易、碳资产；
-- 产品碳足迹；
-- 供应链碳管理；
-- 完整微服务架构。
+### 4.3 启动前端
 
-## 8. 快速启动计划
+打开第二个 PowerShell：
 
-### Day 1
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
 
-- 冻结项目名称、技术栈、6 个页面；
-- 建立目录；
-- 写 README、数据表设计、接口设计、申报书初稿。
+前端地址：
 
-### Day 2
+```text
+http://127.0.0.1:5173/
+```
 
-- 生成 mock 数据；
-- 搭建 FastAPI 后端；
-- 搭建 Vue 前端；
-- 打通首页接口。
+## 5. 关键接口
 
-### Day 3
+| 接口 | 说明 |
+|---|---|
+| `GET /api/overview` | 校园总览 |
+| `GET /api/buildings` | 楼栋列表 |
+| `GET /api/buildings/{building_id}` | 楼栋详情 |
+| `GET /api/buildings/{building_id}/timeseries` | 楼栋时间序列 |
+| `GET /api/buildings/{building_id}/predict` | 用电预测 |
+| `GET /api/anomalies` | 异常列表 |
+| `GET /api/scenarios` | 策略列表 |
+| `POST /api/scenario/run` | 运行策略模拟 |
+| `GET /api/report/weekly` | 周度低碳报告 |
 
-- 实现碳核算；
-- 完成校园总览和楼栋列表。
+## 6. 项目亮点
 
-### Day 4
+1. 从“碳看板”升级为“低碳策略沙盘”；
+2. 结合占用率识别低占用高用电问题；
+3. 支持空调、照明、食堂、宿舍、充电桩等策略模拟；
+4. 先用 mock 数据和公开数据验证，后续可迁移接入真实高校数据。
 
-- 完成楼栋详情页；
-- 展示用电、占用率、碳排三类曲线。
+## 7. 当前开发阶段
 
-### Day 5
-
-- 实现未来 24 小时预测；
-- 完成预测页面。
-
-### Day 6
-
-- 实现异常识别；
-- 完成异常页面。
-
-### Day 7
-
-- 实现策略沙盘；
-- 完成策略前后对比。
-
-### Day 8
-
-- 完成报告页面；
-- 申报书写到 70%。
-
-### Day 9
-
-- 美化页面；
-- 录制演示视频初版。
-
-### Day 10
-
-- 修复问题；
-- 输出最终申报书、视频、支撑材料包。
-
-## 9. 后续数据替换路线
-
-第一阶段先使用 mock 数据跑通系统。第二阶段再替换为 I-BLEND 公开高校数据。第三阶段预留接口，可迁移接入真实学校楼栋电表、课程表、占用率、设备运行等数据。
+- Day 1：项目定位、文档、API 与数据结构设计；
+- Day 2：mock 数据、FastAPI 后端、Vue 前端、6 个核心页面；
+- Day 3：新增低碳调度报告页面，强化比赛展示闭环。

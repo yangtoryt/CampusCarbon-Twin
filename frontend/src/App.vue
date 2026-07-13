@@ -19,6 +19,7 @@
         <el-menu-item index="/prediction">用电预测</el-menu-item>
         <el-menu-item index="/anomalies">异常识别</el-menu-item>
         <el-menu-item index="/scenario">策略沙盘</el-menu-item>
+        <el-menu-item index="/report">低碳报告</el-menu-item>
       </el-menu>
     </el-aside>
 
@@ -41,64 +42,14 @@
 </template>
 
 <style scoped>
-.app-shell {
-  min-height: 100vh;
-}
-
-.sidebar {
-  background: #0f172a;
-  color: white;
-  min-height: 100vh;
-}
-
-.brand {
-  height: 86px;
-  padding: 18px 18px 12px;
-  border-bottom: 1px solid rgba(255,255,255,0.08);
-}
-
-.brand-title {
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-}
-
-.brand-subtitle {
-  font-size: 12px;
-  color: #94a3b8;
-  margin-top: 6px;
-}
-
-.topbar {
-  background: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.topbar-tag {
-  margin-left: 10px;
-  color: #2563eb;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 999px;
-  font-size: 12px;
-  padding: 3px 9px;
-}
-
-.api-status {
-  color: #64748b;
-  font-size: 13px;
-}
-
-.api-status span {
-  color: #0f766e;
-  font-weight: 700;
-}
-
-.main {
-  padding: 0;
-  background: #f3f6fb;
-}
+.app-shell { min-height: 100vh; }
+.sidebar { background: #0f172a; color: white; min-height: 100vh; }
+.brand { height: 86px; padding: 18px 18px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.brand-title { font-size: 18px; font-weight: 800; letter-spacing: 0.3px; }
+.brand-subtitle { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+.topbar { background: #ffffff; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; }
+.topbar-tag { margin-left: 10px; color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 999px; font-size: 12px; padding: 3px 9px; }
+.api-status { color: #64748b; font-size: 13px; }
+.api-status span { color: #0f766e; font-weight: 700; }
+.main { padding: 0; background: #f3f6fb; }
 </style>
