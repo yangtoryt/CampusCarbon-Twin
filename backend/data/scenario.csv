@@ -1,0 +1,6 @@
+﻿scenario_id,name,target_type,default_reduction_rate,comfort_impact,risk_level,description
+S001,教学楼空调提前关闭 30 分钟,lecture,0.08,低,中,低占用时段提前关闭部分空调与照明，适用于晚间课程结束后的教学楼。
+S002,图书馆分区照明,library,0.06,低,低,在低占用区域降低照明强度，保持主要自习区域舒适度。
+S003,食堂非饭点待机优化,dining,0.1,低,中,降低非饭点厨房设备和照明设备待机负荷。
+S004,宿舍洗衣 / 热水错峰,dormitory,0.05,中,中,将部分非刚性生活负荷后移，降低晚高峰负荷。
+S005,充电桩夜间错峰,facility,0.12,低,低,将 18:00-21:00 部分充电负荷转移到 23:00 后。

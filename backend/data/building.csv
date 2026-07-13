@@ -1,0 +1,6 @@
+﻿building_id,name,type,type_cn,area_m2,floors,open_time,close_time,capacity,has_hvac,has_ev_charger,description
+B001,Lecture Building,lecture,教学楼,12000,5,08:00,22:00,1200,True,False,主要教学楼，白天课程密集，晚间可能存在空转风险。
+B002,Library,library,图书馆,18000,6,08:00,23:00,2000,True,False,图书馆与自习空间，晚间占用率相对较高。
+B003,Dining Hall,dining,食堂,8000,3,06:00,21:00,1500,True,False,餐饮建筑，饭点负荷峰值明显。
+B004,Dormitory A,dormitory,宿舍,20000,12,00:00,23:59,3000,False,False,学生宿舍，夜间生活用电峰值明显。
+B005,Facility Building,facility,设施楼,6000,4,08:00,18:00,500,True,True,实验设备与充电桩示范建筑。
