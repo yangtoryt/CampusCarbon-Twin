@@ -1,11 +1,20 @@
 <template>
-  <div class="page">
+  <div class="page report-page">
     <div class="page-title">低碳调度报告</div>
     <div class="page-subtitle">
-      将总览、预测、异常识别与策略沙盘结果汇总为可提交、可截图、可讲解的管理建议。
+      汇总 I-BLEND 公开实测用电、规则异常与情景策略结果；本页为原型验证报告，不是目标学校碳核查报告。
     </div>
 
     <el-alert v-if="error" :title="error" type="error" show-icon style="margin-bottom: 14px" />
+    <el-alert
+      v-if="report?.dataset"
+      class="source-note"
+      type="info"
+      :closable="false"
+      show-icon
+      title="数据与核算边界"
+      description="实测用电来自印度 IIIT-D；相对占用指数来自 Wi-Fi 设备连接；碳排按湖南 2022 电力因子作迁移情景换算。"
+    />
 
     <div class="report-actions">
       <el-button type="primary" @click="loadReport" :loading="loading">刷新报告</el-button>
@@ -19,11 +28,11 @@
         <div class="metric-value small-value">{{ report.week_start }} 至 {{ report.week_end }}</div>
       </el-card>
       <el-card class="metric-card">
-        <div class="metric-label">本周总用电</div>
+        <div class="metric-label">原型周期总用电</div>
         <div class="metric-value">{{ report.total_electricity_kwh }}<span class="metric-unit">kWh</span></div>
       </el-card>
       <el-card class="metric-card">
-        <div class="metric-label">本周碳排放</div>
+        <div class="metric-label">湖南迁移情景碳排</div>
         <div class="metric-value">{{ report.total_co2_ton }}<span class="metric-unit">tCO₂</span></div>
       </el-card>
       <el-card class="metric-card">
@@ -35,7 +44,15 @@
     <div class="card-grid grid-3" v-if="report">
       <el-card class="chart-card" style="grid-column: span 2">
         <div class="chart-title">高碳排楼栋排行</div>
-        <div ref="topEmitterChartRef" class="chart"></div>
+        <div ref="topEmitterChartRef" class="chart screen-only"></div>
+        <table class="print-only print-rank-table">
+          <thead><tr><th>楼栋</th><th>情景碳排 (kgCO₂)</th></tr></thead>
+          <tbody>
+            <tr v-for="item in report.top_emitters" :key="item.building_id">
+              <td>{{ item.name }}</td><td>{{ item.co2_kg }}</td>
+            </tr>
+          </tbody>
+        </table>
       </el-card>
 
       <el-card class="chart-card">
@@ -45,8 +62,9 @@
         <div class="report-section-title">项目解释</div>
         <div class="explain-box">
           本报告由平台根据楼栋能耗、碳排、异常识别与策略模拟结果自动生成。
-          其价值不在于单纯展示历史数据，而在于把“监测结果”转化为“可执行调度建议”。
+          其价值在于把“监测结果”转化为“可复核的调度候选建议”；任何真实控制都需要目标学校现场数据和安全审批。
         </div>
+        <div class="explain-box" style="margin-top: 12px">{{ report.estimate_basis }}</div>
       </el-card>
     </div>
 
@@ -70,25 +88,25 @@
       <div class="chart-title">面向比赛评审的三句话</div>
       <ol class="pitch-list">
         <li>本平台不是普通能耗看板，而是面向高校园区的“碳数字孪生 + 用能策略沙盘”。</li>
-        <li>平台把楼栋用电、占用率、建筑类型和碳因子结合起来，解释哪些楼栋为什么高耗能。</li>
-        <li>平台能够模拟空调、照明、食堂、宿舍和充电桩等策略执行后的节电量、减碳量和削峰效果。</li>
+        <li>平台把实测用电、相对占用指数、建筑类型和情景碳因子结合起来，筛查楼栋高耗能问题。</li>
+        <li>平台可按透明情景参数估算空调、照明、餐饮和宿舍策略的节电、减碳与削峰潜力。</li>
       </ol>
     </el-card>
 
     <el-card class="chart-card" v-if="report">
       <div class="chart-title">后续接入路径</div>
-      <el-steps :active="1" finish-status="success" align-center>
-        <el-step title="MVP 原型" description="mock 数据 + 公开高校数据验证" />
-        <el-step title="真实数据接入" description="楼栋电表、课表、人流、设备运行" />
-        <el-step title="策略联动" description="空调、照明、充电桩、实验设备" />
-        <el-step title="校园推广" description="形成高校低碳运行管理工具" />
+      <el-steps :active="2" finish-status="success" align-center>
+        <el-step title="功能原型" description="模拟数据跑通功能" />
+        <el-step title="公开实测验证" description="I-BLEND 已接入并完成质量核验" />
+        <el-step title="目标校园接入" description="电表、人流、课表和设备数据" />
+        <el-step title="控制实证" description="经审批开展策略试验与节能量核证" />
       </el-steps>
     </el-card>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref, nextTick } from 'vue'
+import { onBeforeUnmount, onMounted, ref, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { getWeeklyReport } from '../api'
 
@@ -96,12 +114,13 @@ const loading = ref(false)
 const error = ref('')
 const report = ref(null)
 const topEmitterChartRef = ref(null)
+let topEmitterChart = null
 
 function renderTopEmitterChart() {
   if (!topEmitterChartRef.value || !report.value) return
   const data = report.value.top_emitters || []
-  const chart = echarts.init(topEmitterChartRef.value)
-  chart.setOption({
+  if (!topEmitterChart) topEmitterChart = echarts.init(topEmitterChartRef.value)
+  topEmitterChart.setOption({
     tooltip: { trigger: 'axis' },
     grid: { left: 80, right: 24, top: 40, bottom: 50 },
     xAxis: { type: 'category', data: data.map(item => item.name) },
@@ -118,7 +137,7 @@ async function loadReport() {
     await nextTick()
     renderTopEmitterChart()
   } catch (err) {
-    error.value = '无法加载报告。请确认后端仍在运行：http://127.0.0.1:8000'
+    error.value = '无法加载报告，请确认数据服务已启动。'
     console.error(err)
   } finally {
     loading.value = false
@@ -129,7 +148,21 @@ function printPage() {
   window.print()
 }
 
-onMounted(loadReport)
+function resizeForPrint() {
+  requestAnimationFrame(() => topEmitterChart?.resize())
+}
+
+onMounted(() => {
+  window.addEventListener('beforeprint', resizeForPrint)
+  window.addEventListener('afterprint', resizeForPrint)
+  loadReport()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeprint', resizeForPrint)
+  window.removeEventListener('afterprint', resizeForPrint)
+  topEmitterChart?.dispose()
+})
 </script>
 
 <style scoped>
@@ -139,11 +172,4 @@ onMounted(loadReport)
 .report-summary { font-size: 16px; line-height: 1.9; color: #1e293b; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
 .report-section-title { margin-top: 16px; font-weight: 700; color: #334155; }
 .pitch-list { margin: 0; padding-left: 22px; line-height: 2; color: #334155; }
-
-@media print {
-  .sidebar, .topbar, .report-actions { display: none !important; }
-  .main { padding: 0 !important; }
-  .page { padding: 0 !important; background: white !important; }
-  .chart-card, .metric-card { break-inside: avoid; }
-}
 </style>

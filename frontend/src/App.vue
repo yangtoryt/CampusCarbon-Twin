@@ -27,10 +27,10 @@
       <el-header class="topbar">
         <div>
           <strong>人流感知的校园碳数字孪生与用能调度优化平台</strong>
-          <span class="topbar-tag">MVP 演示版</span>
+          <span class="topbar-tag">公开实测数据原型</span>
         </div>
         <div class="api-status">
-          后端：<span>http://127.0.0.1:8000</span>
+          数据：<span>I-BLEND 小时级子集</span>
         </div>
       </el-header>
 

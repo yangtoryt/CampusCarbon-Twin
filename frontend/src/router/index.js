@@ -1,22 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-import Dashboard from '../views/Dashboard.vue'
-import Buildings from '../views/Buildings.vue'
-import BuildingDetail from '../views/BuildingDetail.vue'
-import Prediction from '../views/Prediction.vue'
-import Anomalies from '../views/Anomalies.vue'
-import Scenario from '../views/Scenario.vue'
-import Report from '../views/Report.vue'
-
 const routes = [
   { path: '/', redirect: '/dashboard' },
-  { path: '/dashboard', component: Dashboard },
-  { path: '/buildings', component: Buildings },
-  { path: '/building/:id', component: BuildingDetail },
-  { path: '/prediction', component: Prediction },
-  { path: '/anomalies', component: Anomalies },
-  { path: '/scenario', component: Scenario },
-  { path: '/report', component: Report }
+  { path: '/dashboard', component: () => import('../views/Dashboard.vue') },
+  { path: '/buildings', component: () => import('../views/Buildings.vue') },
+  { path: '/building/:id', component: () => import('../views/BuildingDetail.vue') },
+  { path: '/prediction', component: () => import('../views/Prediction.vue') },
+  { path: '/anomalies', component: () => import('../views/Anomalies.vue') },
+  { path: '/scenario', component: () => import('../views/Scenario.vue') },
+  { path: '/report', component: () => import('../views/Report.vue') }
 ]
 
 export default createRouter({

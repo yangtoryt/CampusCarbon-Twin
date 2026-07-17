@@ -1,0 +1,82 @@
+{
+  "dataset_id": "iblend_2017_high_completeness_v1",
+  "dataset_name": "I-BLEND 公开校园实测数据（小时级演示子集）",
+  "data_status": "public_measured",
+  "is_prototype_data": true,
+  "source_campus": "Indraprastha Institute of Information Technology Delhi (IIIT-D)",
+  "source_location": "Delhi, India",
+  "collection_doi": "10.6084/m9.figshare.c.3893581.v1",
+  "collection_url": "https://springernature.figshare.com/collections/I-BLEND_a_campus_scale_commercial_and_residential_buildings_electrical_energy_dataset/3893581",
+  "paper_doi": "10.1038/sdata.2019.15",
+  "paper_url": "https://www.nature.com/articles/sdata201915",
+  "data_license": "CC0 1.0",
+  "paper_license": "CC BY 4.0",
+  "source_timezone": "Asia/Kolkata",
+  "default_demo_date": "2017-10-12",
+  "default_demo_date_reason": "Selected high-activity day with complete source coverage and a small, reviewable set of rule-anomaly examples.",
+  "processed_window": {
+    "start_local": "2017-10-04 00:00:00",
+    "end_local_exclusive": "2017-10-23 00:00:00",
+    "timezone": "Asia/Kolkata",
+    "hours": 456
+  },
+  "processing": {
+    "energy": "1-minute measured power aggregated to hourly mean kW; kWh = mean kW × 1 hour.",
+    "dormitories": "Mains and UPS power are summed only when both readings exist.",
+    "occupancy": "10-minute Wi-Fi device counts averaged hourly and normalized by each building's full-series p95.",
+    "missing_data": "Hours below source coverage thresholds fail import; missing readings are never filled with zero."
+  },
+  "display_terms": {
+    "date": "原型数据日",
+    "occupancy_rate": "相对占用指数",
+    "carbon": "湖南校园迁移情景碳排"
+  },
+  "carbon_conversion": {
+    "kind": "scenario_not_source_measurement",
+    "factor_id": "EF_HUNAN_2022",
+    "factor_kg_per_kwh": 0.49,
+    "factor_region": "湖南",
+    "factor_year": 2022,
+    "source_url": "https://www.mee.gov.cn/xxgk2018/xxgk/xxgk01/202412/t20241226_1099413.html",
+    "warning": "用于将 I-BLEND 实测用电换算为湖南校园情景碳排，不代表 IIIT-D 在 2017 年的真实碳排。"
+  },
+  "limitations": [
+    "数据来自印度 IIIT-D，不能表述为参赛学校的现场实测数据。",
+    "Wi-Fi 连接设备数会受一人多设备和未连接 Wi-Fi 影响，不等于真实人数。",
+    "小时用电由分钟级功率积分近似得到；入选小时仍可能有不超过 10% 的原始读数缺失。",
+    "策略节电比例是原型参数，未经过真实设备控制实验验证。"
+  ],
+  "raw_archives": {
+    "energy": {
+      "filename": "energy_dataset.zip",
+      "file_id": 10797959,
+      "size_bytes": 589226996,
+      "md5": "754d5c8549fd4907a7566b3b82c849ca",
+      "article_doi": "10.6084/m9.figshare.6007637.v1",
+      "verified_size_bytes": 589226996,
+      "verified_md5": "754d5c8549fd4907a7566b3b82c849ca",
+      "license": "CC0 1.0"
+    },
+    "occupancy": {
+      "filename": "IIITD_occupancy_dataset.zip",
+      "file_id": 10797971,
+      "size_bytes": 4364867,
+      "md5": "13902a20d9405f2fad95bd18a08a0803",
+      "article_doi": "10.6084/m9.figshare.6007652.v1",
+      "verified_size_bytes": 4364867,
+      "verified_md5": "13902a20d9405f2fad95bd18a08a0803",
+      "license": "CC0 1.0"
+    },
+    "calendar": {
+      "filename": "iiitd_calender_schedule.zip",
+      "file_id": 10797956,
+      "size_bytes": 8206,
+      "md5": "efdcc0a64ea1e412447c89a251e42a9a",
+      "article_doi": "10.6084/m9.figshare.6007634.v1",
+      "verified_size_bytes": 8206,
+      "verified_md5": "efdcc0a64ea1e412447c89a251e42a9a",
+      "license": "CC0 1.0"
+    }
+  },
+  "quality_report": "data_quality.json"
+}

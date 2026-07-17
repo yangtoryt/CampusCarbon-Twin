@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <div class="page-title">校园碳总览</div>
-    <div class="page-subtitle">展示校园今日用电、碳排放、异常数量和预计减碳潜力。</div>
+    <div class="page-subtitle">展示所选原型数据日的实测用电、情景碳排、规则异常和策略估算。</div>
 
     <el-alert
       v-if="error"
@@ -11,14 +11,24 @@
       style="margin-bottom: 14px"
     />
 
+    <el-alert
+      v-if="overview.dataset"
+      class="source-note"
+      type="info"
+      :closable="false"
+      show-icon
+      :title="`${overview.dataset.dataset_name}｜数据日 ${overview.date}`"
+      description="用电来自印度 IIIT-D 的 I-BLEND 公开实测数据；碳排按湖南 2022 电力因子作迁移情景换算，不代表 IIIT-D 历史真实碳排，也不是参赛学校现场数据。"
+    />
+
     <div class="card-grid grid-4" v-loading="loading">
       <el-card class="metric-card">
-        <div class="metric-label">今日总用电</div>
+        <div class="metric-label">原型数据日总用电</div>
         <div class="metric-value">{{ overview.total_electricity_kwh || '-' }}<span class="metric-unit">kWh</span></div>
       </el-card>
 
       <el-card class="metric-card">
-        <div class="metric-label">今日碳排放</div>
+        <div class="metric-label">湖南迁移情景碳排</div>
         <div class="metric-value">{{ overview.total_co2_ton || '-' }}<span class="metric-unit">tCO₂</span></div>
       </el-card>
 
@@ -37,7 +47,7 @@
 
     <div class="card-grid grid-3">
       <el-card class="chart-card" style="grid-column: span 2">
-        <div class="chart-title">楼栋今日碳排排行</div>
+        <div class="chart-title">楼栋数据日情景碳排排行</div>
         <div ref="rankChartRef" class="chart"></div>
       </el-card>
 
@@ -48,7 +58,7 @@
           <span class="kpi-chip">减碳 {{ overview.estimated_co2_reduction_kg || '-' }} kgCO₂</span>
         </div>
         <div class="explain-box" style="margin-top: 16px">
-          当前 MVP 使用模拟校园数据。后续可替换为 I-BLEND 公开高校数据，或接入真实学校楼栋电表、占用率、课表与设备运行数据。
+          {{ overview.estimate_basis }}。当前已完成公开实测数据的原型验证；接入目标学校电表、人流、课表和设备数据后，才可进行本校碳核算与策略实证。
         </div>
 
         <el-table :data="anomalies.slice(0, 4)" style="margin-top: 16px" size="small">
@@ -87,7 +97,7 @@ function renderRankChart() {
     grid: { left: 70, right: 24, top: 30, bottom: 50 },
     xAxis: {
       type: 'category',
-      data: sorted.map(item => item.type_cn)
+      data: sorted.map(item => item.name)
     },
     yAxis: {
       type: 'value',
@@ -95,7 +105,7 @@ function renderRankChart() {
     },
     series: [
       {
-        name: '今日碳排',
+        name: '数据日情景碳排',
         type: 'bar',
         data: sorted.map(item => item.today_co2_kg),
         barWidth: 32
@@ -114,7 +124,7 @@ async function loadData() {
     await nextTick()
     renderRankChart()
   } catch (err) {
-    error.value = '无法连接后端。请确认 FastAPI 正在运行：http://127.0.0.1:8000'
+    error.value = '数据服务暂不可用，请确认后端已启动。'
     console.error(err)
   } finally {
     loading.value = false

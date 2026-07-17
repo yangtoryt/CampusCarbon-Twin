@@ -1,0 +1,8 @@
+﻿building_id,name,source_name,type,type_cn,area_m2,area_ft2,floors,open_time,close_time,capacity,has_hvac,has_ev_charger,description,metadata_source
+B001,学术楼,Academic Building,academic,学术楼,5695.7,61308,5,08:00,18:00,,True,False,教师办公室、服务器机房和研究实验室；论文称办公室多在 08:00-18:00 开放。,"Rashid et al. (2019), Table 2 and Building characteristics"
+B002,教学楼,Lecture Building,lecture,教学楼,1630.3,17548,3,08:00,17:30,,True,False,含 9 间教室；论文称工作日课程通常在 17:30 前结束。,"Rashid et al. (2019), Table 2 and Building characteristics"
+B003,图书馆,Library Building,library,图书馆,2452.7,26401,4,00:00,23:59,,True,False,开放阅读区 24 小时开放，图书馆主体通常 08:30 至午夜开放。,"Rashid et al. (2019), Table 2 and Building characteristics"
+B004,设施楼,Facilities Building,facility,设施楼,907.6,9769,3,,,,False,False,含行政办公室和配电室；论文明确该楼无集中式 HVAC。,"Rashid et al. (2019), Table 2 and Building characteristics"
+B005,餐饮楼,Dining Building,dining,食堂,4662.9,50191,4,00:00,23:59,,True,False,含 24 小时开放的咖啡厅、餐厅、机房和健身空间。,"Rashid et al. (2019), Table 2 and Building characteristics"
+B006,男生宿舍,Boys Dormitory,dormitory,宿舍,6758.2,72745,6,00:00,23:59,,True,False,男生宿舍；主供电和 UPS 供电在导入时合并。,"Rashid et al. (2019), Table 2 and Building characteristics"
+B007,女生宿舍,Girls Dormitory,dormitory,宿舍,3542.0,38126,4,00:00,23:59,,True,False,女生宿舍；主供电和 UPS 供电在导入时合并。,"Rashid et al. (2019), Table 2 and Building characteristics"
