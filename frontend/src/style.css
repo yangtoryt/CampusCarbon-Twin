@@ -136,11 +136,135 @@ a {
   line-height: 1.7;
 }
 
+.source-note {
+  margin-bottom: 14px;
+}
+
+.assumption-list {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  line-height: 1.8;
+}
+
+.print-only {
+  display: none;
+}
+
 @media (max-width: 1200px) {
   .grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body,
+  .el-main,
+  .main,
+  .page {
+    background: #ffffff !important;
+  }
+
+  .sidebar,
+  .topbar,
+  .report-actions,
+  .screen-only {
+    display: none !important;
+  }
+
+  .print-only {
+    display: table !important;
+  }
+
+  .el-container,
+  .main,
+  .page {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+  }
+
+  .chart-card,
+  .metric-card,
+  .el-card,
+  .el-table {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .chart {
+    height: 220px !important;
+  }
+
+  .report-page .grid-3 {
+    display: block !important;
+  }
+
+  .report-page .grid-3 > .chart-card {
+    width: 100% !important;
+  }
+
+  .report-page .el-card__body {
+    padding: 12px !important;
+  }
+
+  .report-page .chart-card {
+    margin-top: 10px !important;
+  }
+
+  .report-page .el-table,
+  .report-page .el-table__inner-wrapper,
+  .report-page .el-table__header-wrapper,
+  .report-page .el-table__body-wrapper,
+  .report-page .el-table__header,
+  .report-page .el-table__body {
+    width: 100% !important;
+  }
+
+  .report-page .el-table__header,
+  .report-page .el-table__body {
+    table-layout: fixed !important;
+  }
+
+  .report-page .el-table colgroup col:nth-child(1) {
+    width: 42% !important;
+  }
+
+  .report-page .el-table colgroup col:nth-child(2),
+  .report-page .el-table colgroup col:nth-child(3) {
+    width: 20% !important;
+  }
+
+  .report-page .el-table colgroup col:nth-child(4) {
+    width: 18% !important;
+  }
+
+  .report-page .el-table .cell {
+    padding: 0 5px !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    line-height: 1.35 !important;
+  }
+
+  .print-rank-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .print-rank-table th,
+  .print-rank-table td {
+    border: 1px solid #dbe2ea;
+    padding: 7px 9px;
+    text-align: left;
   }
 }

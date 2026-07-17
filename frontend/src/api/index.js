@@ -1,9 +1,14 @@
 import axios from 'axios'
 
 const http = axios.create({
-  baseURL: 'http://127.0.0.1:8000',
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000',
   timeout: 10000
 })
+
+export async function getDataset() {
+  const res = await http.get('/api/dataset')
+  return res.data.data
+}
 
 export async function getOverview() {
   const res = await http.get('/api/overview')

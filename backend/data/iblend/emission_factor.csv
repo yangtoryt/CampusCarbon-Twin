@@ -1,0 +1,3 @@
+﻿factor_id,region,year,factor_kg_per_kwh,source,source_url,calculation_scope,note
+EF_HUNAN_2022,湖南,2022,0.49,生态环境部、国家统计局,https://www.mee.gov.cn/xxgk2018/xxgk/xxgk01/202412/t20241226_1099413.html,湖南校园迁移情景,用于将 I-BLEND 实测用电换算为湖南校园情景碳排，不代表 IIIT-D 在 2017 年的真实碳排。
+EF_CN_2022,全国,2022,0.5366,生态环境部、国家统计局,https://www.mee.gov.cn/xxgk2018/xxgk/xxgk01/202412/t20241226_1099413.html,中国校园迁移情景,用于跨地区原型比较，不代表 IIIT-D 在 2017 年的真实碳排。

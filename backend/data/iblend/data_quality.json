@@ -1,0 +1,106 @@
+{
+  "status": "pass",
+  "generated_at_utc": "2026-07-14T10:28:50.018484+00:00",
+  "window": {
+    "start_local": "2017-10-04 00:00:00",
+    "end_local_exclusive": "2017-10-23 00:00:00",
+    "timezone": "Asia/Kolkata",
+    "hours": 456
+  },
+  "grain": "one row per local hour and building",
+  "row_counts": {
+    "buildings": 7,
+    "energy_hourly": 3192,
+    "occupancy_hourly": 3192,
+    "calendar_days": 19
+  },
+  "checks": {
+    "energy_required_coverage": 0.9,
+    "occupancy_required_coverage": 0.8333,
+    "duplicate_energy_keys": 0,
+    "duplicate_occupancy_keys": 0,
+    "energy_null_values": 0,
+    "occupancy_null_values": 0,
+    "negative_energy_values": 0,
+    "occupancy_index_out_of_range": 0
+  },
+  "by_building": [
+    {
+      "building_id": "B001",
+      "hourly_rows": 456,
+      "energy_coverage_min": 1.0,
+      "energy_coverage_mean": 1.0,
+      "electricity_kwh_min": 14.8019,
+      "electricity_kwh_max": 77.0232,
+      "occupancy_coverage_min": 1.0,
+      "occupancy_coverage_mean": 1.0,
+      "occupancy_normalization_p95": 257.0
+    },
+    {
+      "building_id": "B002",
+      "hourly_rows": 456,
+      "energy_coverage_min": 1.0,
+      "energy_coverage_mean": 1.0,
+      "electricity_kwh_min": 0.0,
+      "electricity_kwh_max": 4.4284,
+      "occupancy_coverage_min": 1.0,
+      "occupancy_coverage_mean": 1.0,
+      "occupancy_normalization_p95": 209.0
+    },
+    {
+      "building_id": "B003",
+      "hourly_rows": 456,
+      "energy_coverage_min": 1.0,
+      "energy_coverage_mean": 1.0,
+      "electricity_kwh_min": 1.2954,
+      "electricity_kwh_max": 30.7299,
+      "occupancy_coverage_min": 1.0,
+      "occupancy_coverage_mean": 1.0,
+      "occupancy_normalization_p95": 160.0
+    },
+    {
+      "building_id": "B004",
+      "hourly_rows": 456,
+      "energy_coverage_min": 0.9167,
+      "energy_coverage_mean": 0.9998,
+      "electricity_kwh_min": 8.8646,
+      "electricity_kwh_max": 19.5616,
+      "occupancy_coverage_min": 0.8333,
+      "occupancy_coverage_mean": 0.9996,
+      "occupancy_normalization_p95": 18.0
+    },
+    {
+      "building_id": "B005",
+      "hourly_rows": 456,
+      "energy_coverage_min": 0.95,
+      "energy_coverage_mean": 0.9994,
+      "electricity_kwh_min": 9.546,
+      "electricity_kwh_max": 47.8222,
+      "occupancy_coverage_min": 1.0,
+      "occupancy_coverage_mean": 1.0,
+      "occupancy_normalization_p95": 174.0
+    },
+    {
+      "building_id": "B006",
+      "hourly_rows": 456,
+      "energy_coverage_min": 0.9,
+      "energy_coverage_mean": 0.9996,
+      "electricity_kwh_min": 19.5118,
+      "electricity_kwh_max": 82.449,
+      "occupancy_coverage_min": 1.0,
+      "occupancy_coverage_mean": 1.0,
+      "occupancy_normalization_p95": 421.0
+    },
+    {
+      "building_id": "B007",
+      "hourly_rows": 456,
+      "energy_coverage_min": 0.9,
+      "energy_coverage_mean": 0.9996,
+      "electricity_kwh_min": 9.2889,
+      "electricity_kwh_max": 26.1612,
+      "occupancy_coverage_min": 1.0,
+      "occupancy_coverage_mean": 1.0,
+      "occupancy_normalization_p95": 178.0
+    }
+  ]
+}
