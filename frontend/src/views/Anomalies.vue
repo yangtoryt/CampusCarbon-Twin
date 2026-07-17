@@ -5,6 +5,16 @@
 
     <el-alert v-if="error" class="source-note" :title="error" type="error" show-icon />
 
+    <el-card v-if="caseActive" class="case-context-card">
+      <div class="case-context-row">
+        <div>
+          <strong>案例证据：{{ CASE_STUDY.date }} · {{ CASE_STUDY.buildingName }}</strong>
+          <p>当前仅展示该固定案例的异常。04:00 为低相对占用高用电，09:00 为非用餐高峰时段高负荷。</p>
+        </div>
+        <el-button type="primary" @click="goToBuilding">查看楼栋曲线</el-button>
+      </div>
+    </el-card>
+
     <el-table :data="anomalies" v-loading="loading" border size="small">
       <el-table-column prop="timestamp" label="时间" width="155" />
       <el-table-column prop="building_name" label="楼栋" width="85" />
@@ -36,18 +46,30 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getAnomalies } from '../api'
+import { buildCaseRoute, CASE_STUDY, isCaseStudyActive } from '../config/caseStudy'
 
+const route = useRoute()
+const router = useRouter()
 const anomalies = ref([])
 const loading = ref(false)
 const error = ref('')
+const caseActive = computed(() => isCaseStudyActive(route))
+
+function goToBuilding() {
+  router.push(buildCaseRoute('building'))
+}
 
 async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    anomalies.value = await getAnomalies()
+    const params = caseActive.value
+      ? { date: CASE_STUDY.date, building_id: CASE_STUDY.buildingId }
+      : {}
+    anomalies.value = await getAnomalies(params)
   } catch (err) {
     error.value = '异常数据加载失败，请确认数据服务已启动。'
     console.error(err)
@@ -56,5 +78,31 @@ async function loadData() {
   }
 }
 
+watch(() => route.query.case, loadData)
 onMounted(loadData)
 </script>
+
+<style scoped>
+.case-context-card {
+  margin-bottom: 14px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+}
+
+.case-context-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.case-context-row strong {
+  color: #78350f;
+}
+
+.case-context-row p {
+  margin: 7px 0 0;
+  color: #92400e;
+  line-height: 1.6;
+}
+</style>

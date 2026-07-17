@@ -10,23 +10,33 @@ export async function getDataset() {
   return res.data.data
 }
 
-export async function getOverview() {
-  const res = await http.get('/api/overview')
+export async function getOverview(date) {
+  const res = await http.get('/api/overview', { params: date ? { date } : {} })
   return res.data.data
 }
 
-export async function getBuildings() {
-  const res = await http.get('/api/buildings')
+export async function getBuildings(date) {
+  const res = await http.get('/api/buildings', { params: date ? { date } : {} })
   return res.data.data
 }
 
-export async function getBuilding(id) {
-  const res = await http.get(`/api/buildings/${id}`)
+export async function getBuilding(id, date) {
+  const res = await http.get(`/api/buildings/${id}`, { params: date ? { date } : {} })
   return res.data.data
 }
 
-export async function getBuildingTimeseries(id) {
-  const res = await http.get(`/api/buildings/${id}/timeseries`)
+export async function getBuildingTimeseries(id, params = {}) {
+  const res = await http.get(`/api/buildings/${id}/timeseries`, { params })
+  return res.data.data
+}
+
+export async function getLoadHeatmap(date) {
+  const res = await http.get('/api/analytics/load-heatmap', { params: date ? { date } : {} })
+  return res.data.data
+}
+
+export async function getEfficiencyBenchmark() {
+  const res = await http.get('/api/analytics/efficiency')
   return res.data.data
 }
 
@@ -35,8 +45,8 @@ export async function getPrediction(id) {
   return res.data.data
 }
 
-export async function getAnomalies() {
-  const res = await http.get('/api/anomalies')
+export async function getAnomalies(params = {}) {
+  const res = await http.get('/api/anomalies', { params })
   return res.data.data
 }
 
@@ -48,6 +58,13 @@ export async function getScenarios() {
 export async function runScenario(payload) {
   const res = await http.post('/api/scenario/run', payload)
   return res.data.data
+}
+
+export async function compareScenarios(payloads) {
+  if (!Array.isArray(payloads) || payloads.length < 1 || payloads.length > 3) {
+    throw new Error('策略比较必须包含 1—3 个同口径情景。')
+  }
+  return Promise.all(payloads.map(payload => runScenario(payload)))
 }
 
 export async function getWeeklyReport() {

@@ -5,8 +5,18 @@
 
     <el-alert v-if="error" class="source-note" :title="error" type="error" show-icon />
 
+    <el-alert
+      v-if="caseActive"
+      class="source-note"
+      title="案例楼栋分析"
+      description="当前锁定餐饮楼与 2017-10-12 数据日；曲线标注 04:00 和 09:00 两个异常证据点。"
+      type="warning"
+      :closable="false"
+      show-icon
+    />
+
     <div class="toolbar">
-      <el-select v-model="selectedId" placeholder="选择楼栋" style="width: 240px" @change="goBuilding">
+      <el-select v-model="selectedId" placeholder="选择楼栋" style="width: 240px" :disabled="caseActive" @change="goBuilding">
         <el-option
           v-for="item in buildings"
           :key="item.building_id"
@@ -48,14 +58,23 @@
         若出现低相对占用高用电，系统将在异常识别页给出可解释规则和人工复核建议。
       </div>
     </el-card>
+
+    <div v-if="caseActive" class="case-next-action">
+      <div>
+        <strong>证据已确认</strong>
+        <span>下一步使用与餐饮楼类型匹配的 S003 策略，计算 03:00—10:00 的情景潜力。</span>
+      </div>
+      <el-button type="primary" size="large" @click="goToScenario">进入策略推演</el-button>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref, nextTick, watch } from 'vue'
+import { computed, onMounted, ref, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import { getBuildings, getBuilding, getBuildingTimeseries } from '../api'
+import { buildCaseRoute, CASE_STUDY, isCaseStudyActive } from '../config/caseStudy'
 
 const route = useRoute()
 const router = useRouter()
@@ -65,14 +84,26 @@ const detail = ref(null)
 const series = ref([])
 const chartRef = ref(null)
 const error = ref('')
+const caseActive = computed(() => isCaseStudyActive(route))
+let chart = null
 
 function goBuilding(id) {
   router.push(`/building/${id}`)
 }
 
+function goToScenario() {
+  router.push(buildCaseRoute('scenario'))
+}
+
 function renderChart() {
   if (!chartRef.value) return
-  const chart = echarts.init(chartRef.value)
+  if (!chart) chart = echarts.init(chartRef.value)
+  const markData = caseActive.value
+    ? ['04:00', '09:00'].map(time => {
+      const point = series.value.find(item => item.timestamp.slice(11, 16) === time)
+      return point ? { name: `异常 ${time}`, coord: [time, point.electricity_kwh], value: point.electricity_kwh } : null
+    }).filter(Boolean)
+    : []
   chart.setOption({
     tooltip: { trigger: 'axis' },
     legend: { data: ['实测用电 kWh', '相对占用指数 %'] },
@@ -86,19 +117,34 @@ function renderChart() {
       { type: 'value', name: '相对占用指数 %', min: 0, max: 100 }
     ],
     series: [
-      { name: '实测用电 kWh', type: 'line', smooth: true, data: series.value.map(item => item.electricity_kwh) },
+      {
+        name: '实测用电 kWh',
+        type: 'line',
+        smooth: true,
+        data: series.value.map(item => item.electricity_kwh),
+        markPoint: caseActive.value ? {
+          symbolSize: 54,
+          itemStyle: { color: '#dc2626' },
+          label: { formatter: '{b}', fontSize: 10 },
+          data: markData
+        } : undefined
+      },
       { name: '相对占用指数 %', type: 'line', yAxisIndex: 1, smooth: true, data: series.value.map(item => (item.occupancy_rate * 100).toFixed(1)) }
     ]
   })
 }
 
 async function loadData() {
-  selectedId.value = route.params.id || 'B001'
+  selectedId.value = caseActive.value ? CASE_STUDY.buildingId : (route.params.id || 'B001')
   error.value = ''
   try {
-    buildings.value = await getBuildings()
-    detail.value = await getBuilding(selectedId.value)
-    const res = await getBuildingTimeseries(selectedId.value)
+    const date = caseActive.value ? CASE_STUDY.date : undefined
+    buildings.value = await getBuildings(date)
+    detail.value = await getBuilding(selectedId.value, date)
+    const timeseriesParams = caseActive.value
+      ? { start: CASE_STUDY.dayStart, end: CASE_STUDY.dayEnd }
+      : {}
+    const res = await getBuildingTimeseries(selectedId.value, timeseriesParams)
     series.value = res.series || []
     await nextTick()
     renderChart()
@@ -108,6 +154,34 @@ async function loadData() {
   }
 }
 
-watch(() => route.params.id, loadData)
+watch(() => [route.params.id, route.query.case], loadData)
 onMounted(loadData)
 </script>
+
+<style scoped>
+.case-next-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 14px;
+  padding: 16px 18px;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  background: #eff6ff;
+}
+
+.case-next-action strong,
+.case-next-action span {
+  display: block;
+}
+
+.case-next-action strong {
+  color: #1e3a8a;
+}
+
+.case-next-action span {
+  margin-top: 5px;
+  color: #475569;
+}
+</style>

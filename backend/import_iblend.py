@@ -595,7 +595,7 @@ def main() -> None:
     default_factor = factors.loc[factors["factor_id"] == "EF_HUNAN_2022"].iloc[0]
     metadata = {
         "dataset_id": "iblend_2017_high_completeness_v1",
-        "dataset_name": "I-BLEND 公开校园实测数据（小时级演示子集）",
+        "dataset_name": "I-BLEND 公开校园实测数据（小时级公开实测验证子集）",
         "data_status": "public_measured",
         "is_prototype_data": True,
         "source_campus": "Indraprastha Institute of Information Technology Delhi (IIIT-D)",
