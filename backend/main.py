@@ -92,6 +92,55 @@ def read_metadata(data_dir: Path) -> dict[str, Any]:
     }
 
 
+def read_quality_summary(data_dir: Path, metadata: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """Return the public, non-sensitive subset of the generated quality report."""
+    report_name = metadata.get("quality_report")
+    if not report_name:
+        return None
+
+    data_root = data_dir.resolve()
+    report_path = (data_root / str(report_name)).resolve()
+    try:
+        report_path.relative_to(data_root)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail="Invalid quality report path") from exc
+    if not report_path.exists():
+        return None
+
+    payload = json.loads(report_path.read_text(encoding="utf-8"))
+    allowed_checks = {
+        "duplicate_energy_keys",
+        "duplicate_occupancy_keys",
+        "energy_null_values",
+        "occupancy_null_values",
+        "negative_energy_values",
+        "occupancy_index_out_of_range",
+    }
+    checks = payload.get("checks", {})
+    return {
+        "status": payload.get("status", "unknown"),
+        "window": payload.get("window", {}),
+        "row_counts": payload.get("row_counts", {}),
+        "checks": {key: checks[key] for key in allowed_checks if key in checks},
+    }
+
+
+def archive_integrity_summary(metadata: dict[str, Any]) -> dict[str, Any]:
+    archives = metadata.get("raw_archives", {})
+    verified_count = 0
+    for archive in archives.values():
+        size_matches = archive.get("size_bytes") == archive.get("verified_size_bytes")
+        expected_md5 = str(archive.get("md5", "")).lower()
+        verified_md5 = str(archive.get("verified_md5", "")).lower()
+        if size_matches and expected_md5 and expected_md5 == verified_md5:
+            verified_count += 1
+    return {
+        "archive_count": len(archives),
+        "verified_count": verified_count,
+        "status": "pass" if archives and verified_count == len(archives) else "unknown",
+    }
+
+
 def require_columns(frame: pd.DataFrame, name: str, columns: set[str]) -> None:
     missing = sorted(columns - set(frame.columns))
     if missing:
@@ -270,6 +319,15 @@ def validate_period(
         )
 
 
+def safe_correlation(left: pd.Series, right: pd.Series) -> Optional[float]:
+    """Return a finite Pearson correlation or None when variation is insufficient."""
+    pairs = pd.DataFrame({"left": left, "right": right}).dropna()
+    if len(pairs) < 3 or pairs["left"].nunique() < 2 or pairs["right"].nunique() < 2:
+        return None
+    value = float(pairs["left"].corr(pairs["right"]))
+    return round(value, 4) if np.isfinite(value) else None
+
+
 def public_dataset_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
     keys = [
         "dataset_id",
@@ -312,7 +370,12 @@ def root() -> dict[str, Any]:
 @app.get("/api/dataset")
 def dataset() -> dict[str, Any]:
     _, _, _, _, _, _, metadata = load_data()
-    return ok(public_dataset_metadata(metadata))
+    public_metadata = public_dataset_metadata(metadata)
+    quality = read_quality_summary(active_data_dir(), metadata)
+    if quality:
+        public_metadata["quality"] = quality
+    public_metadata["archive_integrity"] = archive_integrity_summary(metadata)
+    return ok(public_metadata)
 
 
 @app.get("/api/overview")
@@ -328,7 +391,10 @@ def overview(date: Optional[str] = None) -> dict[str, Any]:
 
     total_kwh = float(day_frame["electricity_kwh"].sum())
     total_co2 = float(day_frame["co2_kg"].sum())
-    peak_row = day_frame.loc[day_frame["power_kw"].idxmax()]
+    campus_power = (
+        day_frame.groupby("timestamp", as_index=False)["power_kw"].sum().sort_values("timestamp")
+    )
+    peak_row = campus_power.loc[campus_power["power_kw"].idxmax()]
     anomaly_frame = detect_anomalies_df(frame, demo_day)
     _, _, _, _, scenario_frame, _, metadata = load_data()
 
@@ -490,6 +556,202 @@ def building_timeseries(
     return ok({"building_id": building_id, "start": str(start_ts), "end": str(end_ts), "series": series})
 
 
+@app.get("/api/analytics/load-heatmap")
+def load_heatmap(date: Optional[str] = None) -> dict[str, Any]:
+    """Return one measured data day at building-by-hour grain for visual analysis."""
+    frame = merged_timeseries()
+    building_frame, _, _, _, _, _, metadata = load_data()
+    demo_day = parse_date_parameter(date, frame)
+    day_frame = frame[
+        (frame["timestamp"] >= demo_day)
+        & (frame["timestamp"] < demo_day + pd.Timedelta(days=1))
+    ].copy()
+    if day_frame.empty:
+        raise HTTPException(status_code=404, detail="No data for selected date")
+
+    day_frame["hour"] = day_frame["timestamp"].dt.hour
+    hours = list(range(24))
+    rows = []
+    for _, building in building_frame.iterrows():
+        part = day_frame[day_frame["building_id"] == building["building_id"]].set_index("hour")
+        values = []
+        for hour in hours:
+            if hour not in part.index:
+                values.append(
+                    {
+                        "hour": hour,
+                        "electricity_kwh": None,
+                        "co2_kg": None,
+                        "occupancy_rate": None,
+                    }
+                )
+                continue
+            record = part.loc[hour]
+            if isinstance(record, pd.DataFrame):
+                record = record.iloc[0]
+            values.append(
+                {
+                    "hour": hour,
+                    "electricity_kwh": round(float(record["electricity_kwh"]), 2),
+                    "co2_kg": round(float(record["co2_kg"]), 2),
+                    "occupancy_rate": round(float(record["occupancy_rate"]), 4),
+                }
+            )
+        rows.append(
+            {
+                "building_id": building["building_id"],
+                "name": building["name"],
+                "type_cn": building["type_cn"],
+                "values": values,
+            }
+        )
+
+    campus_hourly_frame = (
+        day_frame.groupby("timestamp", as_index=False)
+        .agg(
+            electricity_kwh=("electricity_kwh", "sum"),
+            co2_kg=("co2_kg", "sum"),
+            power_kw=("power_kw", "sum"),
+            occupancy_rate=("occupancy_rate", "mean"),
+        )
+        .sort_values("timestamp")
+    )
+    correlation = safe_correlation(
+        campus_hourly_frame["electricity_kwh"], campus_hourly_frame["occupancy_rate"]
+    )
+    campus_hourly = [
+        {
+            "hour": int(pd.Timestamp(row["timestamp"]).hour),
+            "electricity_kwh": round(float(row["electricity_kwh"]), 2),
+            "co2_kg": round(float(row["co2_kg"]), 2),
+            "power_kw": round(float(row["power_kw"]), 2),
+            "occupancy_rate": round(float(row["occupancy_rate"]), 4),
+        }
+        for _, row in campus_hourly_frame.iterrows()
+    ]
+    minimum, maximum = data_bounds(frame)
+    return ok(
+        {
+            "date": demo_day.strftime("%Y-%m-%d"),
+            "date_label": metadata.get("display_terms", {}).get("date", "原型数据日"),
+            "available_date_range": {
+                "start": minimum.strftime("%Y-%m-%d"),
+                "end": maximum.strftime("%Y-%m-%d"),
+            },
+            "hours": hours,
+            "rows": rows,
+            "campus_hourly": campus_hourly,
+            "summary": {
+                "total_electricity_kwh": round(float(day_frame["electricity_kwh"].sum()), 2),
+                "total_co2_kg": round(float(day_frame["co2_kg"].sum()), 2),
+                "peak_power_kw": round(float(campus_hourly_frame["power_kw"].max()), 2),
+            },
+            "occupancy_load_correlation": correlation,
+            "correlation_sample_count": int(len(campus_hourly_frame)),
+            "metric_definitions": {
+                "electricity_kwh": "I-BLEND 智能电表小时用电",
+                "co2_kg": "实测用电乘以湖南 2022 情景排放因子",
+                "occupancy_rate": "由 Wi-Fi 连接设备数归一化得到的相对占用指数",
+            },
+        }
+    )
+
+
+@app.get("/api/analytics/efficiency")
+def efficiency_benchmark() -> dict[str, Any]:
+    """Compare buildings over the complete processed window using objective ratios."""
+    frame = merged_timeseries().copy()
+    building_frame, _, _, _, _, _, metadata = load_data()
+    day_count = int(frame["timestamp"].dt.normalize().nunique())
+    if day_count <= 0:
+        raise HTTPException(status_code=500, detail="Dataset does not contain a complete day")
+
+    anomaly_frames = []
+    for day in sorted(frame["timestamp"].dt.normalize().unique()):
+        detected = detect_anomalies_df(frame, pd.Timestamp(day))
+        if not detected.empty:
+            anomaly_frames.append(detected)
+    if anomaly_frames:
+        anomaly_counts = (
+            pd.concat(anomaly_frames, ignore_index=True)
+            .groupby("building_id")
+            .size()
+            .to_dict()
+        )
+    else:
+        anomaly_counts = {}
+
+    results = []
+    for _, building in building_frame.iterrows():
+        part = frame[frame["building_id"] == building["building_id"]].copy()
+        area_m2 = float(building["area_m2"])
+        total_kwh = float(part["electricity_kwh"].sum())
+        total_co2_kg = float(part["co2_kg"].sum())
+        average_daily_kwh = total_kwh / day_count
+        results.append(
+            {
+                "building_id": building["building_id"],
+                "name": building["name"],
+                "type_cn": building["type_cn"],
+                "area_m2": round(area_m2, 1),
+                "total_electricity_kwh": round(total_kwh, 2),
+                "average_daily_electricity_kwh": round(average_daily_kwh, 2),
+                "daily_electricity_intensity_kwh_m2": round(average_daily_kwh / area_m2, 4),
+                "daily_carbon_intensity_kg_m2": round(total_co2_kg / day_count / area_m2, 4),
+                "peak_power_kw": round(float(part["power_kw"].max()), 2),
+                "average_occupancy_rate": round(float(part["occupancy_rate"].mean()), 4),
+                "occupancy_load_correlation": safe_correlation(
+                    part["electricity_kwh"], part["occupancy_rate"]
+                ),
+                "anomaly_count": int(anomaly_counts.get(building["building_id"], 0)),
+                "average_energy_coverage_rate": round(
+                    float(part["energy_coverage_rate"].mean()), 4
+                ),
+            }
+        )
+
+    results.sort(key=lambda item: item["daily_electricity_intensity_kwh_m2"], reverse=True)
+    median_intensity = float(
+        np.median([item["daily_electricity_intensity_kwh_m2"] for item in results])
+    )
+    for rank, item in enumerate(results, start=1):
+        item["intensity_rank"] = rank
+        item["relative_to_median_pct"] = round(
+            (item["daily_electricity_intensity_kwh_m2"] / median_intensity - 1) * 100, 1
+        ) if median_intensity > 0 else None
+
+    minimum, maximum = data_bounds(frame)
+    total_kwh = float(frame["electricity_kwh"].sum())
+    total_co2_kg = float(frame["co2_kg"].sum())
+    return ok(
+        {
+            "window": {
+                "start": minimum.strftime("%Y-%m-%d"),
+                "end": maximum.strftime("%Y-%m-%d"),
+                "days": day_count,
+                "hours": int(frame["timestamp"].nunique()),
+            },
+            "summary": {
+                "building_count": int(len(results)),
+                "total_electricity_kwh": round(total_kwh, 2),
+                "scenario_carbon_kg": round(total_co2_kg, 2),
+                "median_daily_intensity_kwh_m2": round(median_intensity, 4),
+                "highest_intensity_building": results[0]["name"] if results else None,
+                "average_energy_coverage_rate": round(
+                    float(frame["energy_coverage_rate"].mean()), 4
+                ),
+            },
+            "buildings": results,
+            "methodology": {
+                "intensity": "统计窗口总用电 ÷ 数据日数 ÷ 建筑面积",
+                "correlation": "建筑小时用电与相对占用指数的 Pearson 相关系数，仅描述同步关系，不代表因果",
+                "ranking": "按日均单位面积用电从高到低排序，不等同于建筑能效等级认定",
+                "carbon_warning": metadata.get("carbon_conversion", {}).get("warning"),
+            },
+        }
+    )
+
+
 @app.get("/api/scenarios")
 def scenarios() -> dict[str, Any]:
     _, _, _, _, scenario_frame, _, _ = load_data()
@@ -525,7 +787,7 @@ def run_scenario(request: ScenarioRequest) -> dict[str, Any]:
     if selected_scenario.empty:
         raise HTTPException(status_code=404, detail="scenario_id not found")
     scenario = selected_scenario.iloc[0]
-    if scenario["target_type"] != building["type"]:
+    if scenario["target_type"] not in {building["type"], "all"}:
         raise HTTPException(
             status_code=422,
             detail=(
