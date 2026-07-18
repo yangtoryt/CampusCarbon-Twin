@@ -9,7 +9,7 @@
       <el-menu
         router
         :default-active="activeMenu"
-        :default-openeds="['energy', 'decision', 'output']"
+        :default-openeds="['energy', 'carbon', 'decision', 'output']"
         background-color="#0f172a"
         text-color="#cbd5e1"
         active-text-color="#ffffff"
@@ -26,9 +26,17 @@
           <el-menu-item index="/prediction"><span class="menu-dot"></span>用电预测</el-menu-item>
         </el-sub-menu>
 
+        <el-sub-menu index="carbon">
+          <template #title><span class="menu-group-title">碳核算与目标中心</span></template>
+          <el-menu-item index="/carbon-ledger"><span class="menu-dot"></span>碳排放台账</el-menu-item>
+          <el-menu-item index="/emission-factors"><span class="menu-dot"></span>排放因子证据</el-menu-item>
+          <el-menu-item index="/carbon-targets"><span class="menu-dot"></span>碳目标情景</el-menu-item>
+        </el-sub-menu>
+
         <el-sub-menu index="decision">
           <template #title><span class="menu-group-title">诊断与决策中心</span></template>
           <el-menu-item index="/anomalies"><span class="menu-dot"></span>异常诊断</el-menu-item>
+          <el-menu-item index="/alert-statistics"><span class="menu-dot"></span>告警统计</el-menu-item>
           <el-menu-item index="/scenario"><span class="menu-dot"></span>多策略比较</el-menu-item>
         </el-sub-menu>
 

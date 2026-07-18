@@ -1,3 +1,3 @@
-﻿factor_id,region,year,factor_kg_per_kwh,source,source_url,calculation_scope,note
-EF_HUNAN_2022,湖南,2022,0.49,生态环境部、国家统计局,https://www.mee.gov.cn/xxgk2018/xxgk/xxgk01/202412/t20241226_1099413.html,湖南校园迁移情景,用于将 I-BLEND 实测用电换算为湖南校园情景碳排，不代表 IIIT-D 在 2017 年的真实碳排。
-EF_CN_2022,全国,2022,0.5366,生态环境部、国家统计局,https://www.mee.gov.cn/xxgk2018/xxgk/xxgk01/202412/t20241226_1099413.html,中国校园迁移情景,用于跨地区原型比较，不代表 IIIT-D 在 2017 年的真实碳排。
+factor_id,region,year,factor_kg_per_kwh,source,source_url,calculation_scope,factor_type,document_title,document_no,published_on,evidence_level,verification_status,last_verified_on,note
+EF_HUNAN_2022,湖南,2022,0.49,生态环境部、国家统计局,https://www.mee.gov.cn/xxgk2018/xxgk/xxgk01/202412/t20241226_1099413.html,湖南校园迁移情景,省级电力平均二氧化碳排放因子,关于发布2022年电力二氧化碳排放因子的公告,公告2024年第33号,2024-12-26,官方发布,已核验,2026-07-18,用于将 I-BLEND 实测用电换算为湖南校园情景碳排，不代表 IIIT-D 在 2017 年的真实碳排。
+EF_CN_2022,全国,2022,0.5366,生态环境部、国家统计局,https://www.mee.gov.cn/xxgk2018/xxgk/xxgk01/202412/t20241226_1099413.html,中国校园迁移情景,全国电力平均二氧化碳排放因子,关于发布2022年电力二氧化碳排放因子的公告,公告2024年第33号,2024-12-26,官方发布,已核验,2026-07-18,用于跨地区原型比较，不代表 IIIT-D 在 2017 年的真实碳排。

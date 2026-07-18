@@ -39,7 +39,7 @@ def allowed_origins() -> list[str]:
 app = FastAPI(
     title="CampusCarbon Twin API",
     description="人流感知的校园碳数字孪生与用能调度优化平台 API",
-    version="0.2.0",
+    version="0.3.0",
 )
 
 app.add_middleware(
@@ -317,6 +317,21 @@ def validate_period(
                 f"{minimum:%Y-%m-%d %H:%M:%S} to {maximum_exclusive:%Y-%m-%d %H:%M:%S}"
             ),
         )
+
+
+def resolve_date_window(
+    start_date: Optional[str],
+    end_date: Optional[str],
+    frame: pd.DataFrame,
+    max_days: int = MAX_QUERY_DAYS,
+) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """Resolve an inclusive date range to a validated half-open timestamp window."""
+    minimum, maximum = data_bounds(frame)
+    start = parse_date_parameter(start_date, frame) if start_date else minimum.normalize()
+    end_inclusive = parse_date_parameter(end_date, frame) if end_date else maximum.normalize()
+    end_exclusive = end_inclusive + pd.Timedelta(days=1)
+    validate_period(start, end_exclusive, frame, max_days=max_days)
+    return start, end_exclusive
 
 
 def safe_correlation(left: pd.Series, right: pd.Series) -> Optional[float]:
@@ -756,6 +771,342 @@ def efficiency_benchmark() -> dict[str, Any]:
 def scenarios() -> dict[str, Any]:
     _, _, _, _, scenario_frame, _, _ = load_data()
     return ok(scenario_frame.where(pd.notna(scenario_frame), None).to_dict(orient="records"))
+
+
+@app.get("/api/carbon/factors")
+def carbon_factors() -> dict[str, Any]:
+    """Expose traceable factor evidence without implying a formal inventory."""
+    _, _, _, factors, _, _, metadata = load_data()
+    active_factor_id = metadata.get("carbon_conversion", {}).get("factor_id", DEFAULT_FACTOR_ID)
+    records = []
+    for _, row in factors.iterrows():
+        item = {key: (None if pd.isna(value) else value) for key, value in row.items()}
+        item["year"] = int(item["year"])
+        item["factor_kg_per_kwh"] = float(item["factor_kg_per_kwh"])
+        item["is_active"] = item["factor_id"] == active_factor_id
+        records.append(item)
+    return ok(
+        {
+            "active_factor_id": active_factor_id,
+            "factors": records,
+            "formula": "情景碳排放量（kgCO₂）= 外购电力活动数据（kWh）× 电力排放因子（kgCO₂/kWh）",
+            "inventory_boundary": "当前仅覆盖范围2外购电力迁移情景；未接入燃料、制冷剂、交通、采购等范围1和范围3活动数据。",
+            "evidence_note": "因子来自官方公告，活动数据来自 I-BLEND；两者地域和年份不同，只能用于湖南校园迁移展示。",
+            "dataset": public_dataset_metadata(metadata),
+        }
+    )
+
+
+@app.get("/api/carbon/ledger")
+def carbon_ledger(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> dict[str, Any]:
+    """Return a reproducible Scope 2 electricity scenario ledger."""
+    frame = merged_timeseries()
+    start, end = resolve_date_window(start_date, end_date, frame)
+    part = frame[(frame["timestamp"] >= start) & (frame["timestamp"] < end)].copy()
+    if part.empty:
+        raise HTTPException(status_code=404, detail="No data in selected ledger window")
+
+    buildings, _, _, factors, _, _, metadata = load_data()
+    active_factor_id = metadata.get("carbon_conversion", {}).get("factor_id", DEFAULT_FACTOR_ID)
+    active_factor = factors[factors["factor_id"] == active_factor_id].iloc[0]
+    part["date"] = part["timestamp"].dt.strftime("%Y-%m-%d")
+
+    daily = (
+        part.groupby("date", as_index=False)
+        .agg(
+            electricity_kwh=("electricity_kwh", "sum"),
+            co2_kg=("co2_kg", "sum"),
+            hourly_rows=("timestamp", "size"),
+            energy_coverage_rate=("energy_coverage_rate", "mean"),
+        )
+        .sort_values("date")
+    )
+    by_building = (
+        part.groupby(["building_id", "name", "type_cn"], as_index=False)
+        .agg(
+            electricity_kwh=("electricity_kwh", "sum"),
+            co2_kg=("co2_kg", "sum"),
+            hourly_rows=("timestamp", "size"),
+            energy_coverage_rate=("energy_coverage_rate", "mean"),
+        )
+        .sort_values("co2_kg", ascending=False)
+    )
+    entries = (
+        part.groupby(["date", "building_id", "name", "type_cn"], as_index=False)
+        .agg(
+            electricity_kwh=("electricity_kwh", "sum"),
+            co2_kg=("co2_kg", "sum"),
+            hourly_rows=("timestamp", "size"),
+            energy_coverage_rate=("energy_coverage_rate", "mean"),
+        )
+        .sort_values(["date", "co2_kg"], ascending=[False, False])
+    )
+    total_kwh = float(part["electricity_kwh"].sum())
+    total_co2_kg = float(part["co2_kg"].sum())
+    period_days = int((end - start) / pd.Timedelta(days=1))
+
+    def ledger_rows(dataframe: pd.DataFrame) -> list[dict[str, Any]]:
+        rows = []
+        for item in dataframe.to_dict(orient="records"):
+            for key in ("electricity_kwh", "co2_kg"):
+                if key in item:
+                    item[key] = round(float(item[key]), 2)
+            if "energy_coverage_rate" in item:
+                item["energy_coverage_rate"] = round(float(item["energy_coverage_rate"]), 4)
+            if "hourly_rows" in item:
+                item["hourly_rows"] = int(item["hourly_rows"])
+            rows.append(item)
+        return rows
+
+    return ok(
+        {
+            "window": {
+                "start": start.strftime("%Y-%m-%d"),
+                "end": (end - pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+                "days": period_days,
+                "hours": int(part["timestamp"].nunique()),
+            },
+            "summary": {
+                "electricity_kwh": round(total_kwh, 2),
+                "co2_kg": round(total_co2_kg, 2),
+                "co2_ton": round(total_co2_kg / 1000, 3),
+                "building_count": int(part["building_id"].nunique()),
+                "hourly_rows": int(len(part)),
+                "average_energy_coverage_rate": round(float(part["energy_coverage_rate"].mean()), 4),
+            },
+            "factor": {
+                "factor_id": active_factor_id,
+                "region": active_factor["region"],
+                "year": int(active_factor["year"]),
+                "factor_kg_per_kwh": float(active_factor["factor_kg_per_kwh"]),
+                "source": active_factor["source"],
+                "source_url": active_factor.get("source_url"),
+            },
+            "daily": ledger_rows(daily),
+            "buildings": ledger_rows(by_building),
+            "entries": ledger_rows(entries),
+            "boundary": {
+                "included": "范围2外购电力迁移情景",
+                "excluded": ["范围1燃料与制冷剂", "范围3交通、采购与废弃物"],
+                "result_status": "公开实测用电 × 湖南官方因子的迁移情景结果，不是参赛学校正式碳盘查",
+            },
+            "calculation": {
+                "formula": (
+                    "小时用电 kWh × "
+                    f"{float(active_factor['factor_kg_per_kwh']):.4f} kgCO₂/kWh，随后按日和楼栋汇总"
+                ),
+                "activity_evidence": f"I-BLEND 小时级公开实测用电，共 {len(part)} 条活动数据",
+                "factor_evidence": "生态环境部、国家统计局公告2024年第33号",
+                "quality_gate": f"{len(buildings)} 栋楼活动数据通过重复、空值和负值检查",
+            },
+            "dataset": public_dataset_metadata(metadata),
+        }
+    )
+
+
+@app.get("/api/alerts/statistics")
+def alert_statistics(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> dict[str, Any]:
+    """Aggregate rule triggers without fabricating work-order resolution status."""
+    frame = merged_timeseries()
+    start, end = resolve_date_window(start_date, end_date, frame)
+    days = pd.date_range(start, end, freq="D", inclusive="left")
+    detected_frames = []
+    daily_rows = []
+    for day in days:
+        detected = detect_anomalies_df(frame, pd.Timestamp(day))
+        high_count = int((detected["severity"] == "high").sum()) if not detected.empty else 0
+        daily_rows.append(
+            {
+                "date": pd.Timestamp(day).strftime("%Y-%m-%d"),
+                "total": int(len(detected)),
+                "high": high_count,
+                "medium": int(len(detected) - high_count),
+            }
+        )
+        if not detected.empty:
+            detected_frames.append(detected)
+
+    all_alerts = (
+        pd.concat(detected_frames, ignore_index=True)
+        if detected_frames
+        else pd.DataFrame(
+            columns=[
+                "anomaly_id",
+                "severity",
+                "anomaly_type",
+                "anomaly_type_cn",
+                "building_id",
+                "building_name",
+            ]
+        )
+    )
+    type_rows = []
+    if not all_alerts.empty:
+        type_group = (
+            all_alerts.groupby(["anomaly_type", "anomaly_type_cn"], as_index=False)
+            .agg(
+                total=("anomaly_id", "size"),
+                high=("severity", lambda values: int((values == "high").sum())),
+            )
+            .sort_values("total", ascending=False)
+        )
+        type_rows = type_group.to_dict(orient="records")
+    building_rows = []
+    if not all_alerts.empty:
+        building_group = (
+            all_alerts.groupby(["building_id", "building_name"], as_index=False)
+            .agg(
+                total=("anomaly_id", "size"),
+                high=("severity", lambda values: int((values == "high").sum())),
+            )
+            .sort_values("total", ascending=False)
+        )
+        building_rows = building_group.to_dict(orient="records")
+
+    high_total = int((all_alerts["severity"] == "high").sum()) if not all_alerts.empty else 0
+    return ok(
+        {
+            "window": {
+                "start": start.strftime("%Y-%m-%d"),
+                "end": (end - pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+                "days": len(days),
+            },
+            "summary": {
+                "total": int(len(all_alerts)),
+                "high": high_total,
+                "medium": int(len(all_alerts) - high_total),
+                "affected_buildings": int(all_alerts["building_id"].nunique()) if not all_alerts.empty else 0,
+                "rule_count": int(all_alerts["anomaly_type"].nunique()) if not all_alerts.empty else 0,
+            },
+            "daily": daily_rows,
+            "by_type": type_rows,
+            "by_building": building_rows,
+            "alerts": all_alerts.to_dict(orient="records") if not all_alerts.empty else [],
+            "definitions": {
+                "statistic": "对所选公开数据窗口逐日运行同一套可解释规则后汇总触发次数",
+                "severity": "high/medium 是规则优先级，不等同于设备故障等级",
+                "resolution": "尚未接入真实工单和人工复核结果，因此不计算处置率、闭环率或真实故障率",
+            },
+        }
+    )
+
+
+class CarbonTargetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    planning_start_year: int = Field(default=2026, ge=2020, le=2059)
+    target_year: int = Field(default=2030, ge=2021, le=2060)
+    target_reduction_rate: float = Field(default=0.30, ge=0.05, le=0.90)
+    efficiency_rate: float = Field(default=0.12, ge=0.0, le=0.50)
+    clean_energy_rate: float = Field(default=0.15, ge=0.0, le=0.80)
+    management_rate: float = Field(default=0.06, ge=0.0, le=0.30)
+    baseline_start_date: Optional[str] = None
+    baseline_end_date: Optional[str] = None
+
+
+@app.post("/api/carbon/targets/run")
+def run_carbon_target(request: CarbonTargetRequest) -> dict[str, Any]:
+    """Run a transparent normalized target sandbox over the selected data window."""
+    if request.target_year <= request.planning_start_year:
+        raise HTTPException(status_code=422, detail="target_year must be later than planning_start_year")
+    frame = merged_timeseries()
+    start, end = resolve_date_window(
+        request.baseline_start_date,
+        request.baseline_end_date,
+        frame,
+    )
+    part = frame[(frame["timestamp"] >= start) & (frame["timestamp"] < end)]
+    if part.empty:
+        raise HTTPException(status_code=404, detail="No data in selected target baseline window")
+
+    baseline_kg = float(part["co2_kg"].sum())
+    efficiency_reduction = baseline_kg * request.efficiency_rate
+    after_efficiency = baseline_kg - efficiency_reduction
+    clean_energy_reduction = after_efficiency * request.clean_energy_rate
+    after_clean_energy = after_efficiency - clean_energy_reduction
+    management_reduction = after_clean_energy * request.management_rate
+    scenario_kg = after_clean_energy - management_reduction
+    scenario_reduction = baseline_kg - scenario_kg
+    scenario_reduction_rate = scenario_reduction / baseline_kg if baseline_kg else 0.0
+    target_budget_kg = baseline_kg * (1 - request.target_reduction_rate)
+    target_reduction_kg = baseline_kg - target_budget_kg
+    gap_kg = max(scenario_kg - target_budget_kg, 0.0)
+
+    path = []
+    year_span = request.target_year - request.planning_start_year
+    for year in range(request.planning_start_year, request.target_year + 1):
+        progress = (year - request.planning_start_year) / year_span
+        target_index = 100 * (1 - request.target_reduction_rate * progress)
+        scenario_index = 100 * (1 - scenario_reduction_rate * progress)
+        path.append(
+            {
+                "year": year,
+                "target_index": round(target_index, 2),
+                "scenario_index": round(scenario_index, 2),
+                "target_budget_kg": round(baseline_kg * target_index / 100, 2),
+                "scenario_emissions_kg": round(baseline_kg * scenario_index / 100, 2),
+            }
+        )
+
+    return ok(
+        {
+            "baseline": {
+                "window_start": start.strftime("%Y-%m-%d"),
+                "window_end": (end - pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+                "electricity_kwh": round(float(part["electricity_kwh"].sum()), 2),
+                "co2_kg": round(baseline_kg, 2),
+                "index": 100,
+                "label": "公开数据窗口归一化规划基准，不是参赛学校基准年盘查值",
+            },
+            "target": {
+                "planning_start_year": request.planning_start_year,
+                "target_year": request.target_year,
+                "reduction_rate": round(request.target_reduction_rate, 4),
+                "budget_kg": round(target_budget_kg, 2),
+                "required_reduction_kg": round(target_reduction_kg, 2),
+            },
+            "scenario": {
+                "reduction_rate": round(scenario_reduction_rate, 4),
+                "emissions_kg": round(scenario_kg, 2),
+                "reduction_kg": round(scenario_reduction, 2),
+                "gap_kg": round(gap_kg, 2),
+                "gap_rate": round(gap_kg / baseline_kg, 4) if baseline_kg else 0.0,
+                "status": "达到目标" if gap_kg <= 1e-9 else "存在缺口",
+            },
+            "levers": [
+                {
+                    "key": "efficiency",
+                    "name": "设备与系统能效",
+                    "input_rate": round(request.efficiency_rate, 4),
+                    "reduction_kg": round(efficiency_reduction, 2),
+                },
+                {
+                    "key": "clean_energy",
+                    "name": "清洁电力替代",
+                    "input_rate": round(request.clean_energy_rate, 4),
+                    "reduction_kg": round(clean_energy_reduction, 2),
+                },
+                {
+                    "key": "management",
+                    "name": "运行管理优化",
+                    "input_rate": round(request.management_rate, 4),
+                    "reduction_kg": round(management_reduction, 2),
+                },
+            ],
+            "path": path,
+            "methodology": {
+                "combination": "三个杠杆依次作用于剩余排放，避免把独立降幅直接相加造成重复计算",
+                "path": "起点指数100到目标年结果采用线性插值，仅用于展示规划节奏，不是统计预测",
+                "boundary": "仅覆盖外购电力迁移情景；输入比例均为用户设定的规划假设",
+            },
+        }
+    )
 
 
 class ScenarioParameters(BaseModel):
